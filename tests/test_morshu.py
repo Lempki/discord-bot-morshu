@@ -422,7 +422,12 @@ async def test_beat_in_voice_needs_the_member_in_a_voice_channel() -> None:
     cog._render_beat.assert_not_awaited()  # type: ignore[attr-defined]
 
 
-async def test_beat_in_voice_plays_and_shows_the_tracks() -> None:
+async def test_beat_in_voice_plays_and_shows_the_tracks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The real audio source starts FFmpeg, which the CI runner does not have.
+    source = MagicMock()
+    monkeypatch.setattr("cogs.morshu.bytes_source", MagicMock(return_value=source))
     cog = beat_cog(b"RIFF")
     member = MagicMock(spec=discord.Member)
     member.voice = MagicMock(channel=MagicMock(spec=discord.VoiceChannel))
@@ -438,7 +443,7 @@ async def test_beat_in_voice_plays_and_shows_the_tracks() -> None:
     await cog.sing_beat.callback(cog, interaction, VOICE, "lamp", "B . K .")  # type: ignore[arg-type]
 
     cog.bot.voice_presence.connect.assert_awaited_once_with(member.voice.channel)
-    cog.bot.voice_presence.play.assert_awaited_once()
+    cog.bot.voice_presence.play.assert_awaited_once_with(voice_client, source)
     interaction.edit_original_response.assert_awaited_once()
     assert interaction.edit_original_response.await_args.kwargs["content"] == (
         "> lamp\n> B . K ."
