@@ -4,7 +4,7 @@ This policy explains what the Discord bot Morshu does with information about you
 It applies to the public Morshu that Axel Lindberg runs, which you can add to a Discord server or to your own Discord account.
 Someone who runs their own copy of this source code is responsible for their own copy.
 
-Effective date: 16 November 2026.
+Effective date: 30 November 2026.
 
 ## Who is responsible
 
@@ -14,11 +14,12 @@ You can reach Axel Lindberg at [esa.kempli@gmail.com](mailto:esa.kempli@gmail.co
 ## What Morshu does with the text you give it
 
 * `/generate` and `/morshu` take a text of up to 500 characters and turn it into speech in Morshu's voice.
+* `/sing beat` takes up to four tracks of up to 200 characters each and turns them into a beat of Morshu's words and sounds. The tracks are texts too, and everything below about the text applies to them.
 * The text goes to api-morshu, the speech service that runs on the same computer as the bot. It is not sent to any other service.
-* Neither the bot nor api-morshu saves the text, and neither writes it to a log.
-* The audio and the video exist only in memory, until Discord has received the file from `/generate`, or until `/morshu` has finished playing in your voice channel. While api-morshu makes a video, the audio passes through a temporary file that is also kept in memory, never reaches the disk, and is deleted as soon as the video is made.
-* Morshu posts the text in the channel, so that moderators can see what was generated: together with the file for `/generate`, and as its own message for `/morshu`. Discord stores that message like any other message in the channel, and in a server, its moderators can delete it.
-* `/generate` also works in DMs, and through your own account in servers that have not added Morshu. There the file and the text go to the same conversation, where everyone in it sees them.
+* Neither the bot nor api-morshu saves the text, and neither writes it to a log. The logs note only how long it is.
+* The audio and the video exist only in memory, until Discord has received the file from `/generate` or `/sing beat`, or until `/morshu` or `/sing beat` has finished playing in your voice channel. While api-morshu makes a video, the audio passes through a temporary file that is also kept in memory, never reaches the disk, and is deleted as soon as the video is made.
+* Morshu posts the text in the channel, so that moderators can see what was generated: together with the file, or as its own message when Morshu plays in your voice channel. Discord stores that message like any other message in the channel, and in a server, its moderators can delete it.
+* `/generate` and `/sing beat` also work in DMs, and through your own account in servers that have not added Morshu. There the file and the text go to the same conversation, where everyone in it sees them.
 
 ## What Morshu receives from Discord
 
@@ -26,7 +27,7 @@ To work, Morshu receives what Discord gives every bot in a server, such as the s
 Morshu uses this only to answer commands, for example to join the voice channel you are in.
 It does not save any of it.
 
-When you add Morshu to your own account, you can run `/generate`, `/help`, and `/about` anywhere on Discord.
+When you add Morshu to your own account, you can run `/generate`, `/sing beat`, `/help`, and `/about` anywhere on Discord.
 In a DM, or in a server that has not added Morshu, it receives only what Discord sends with the command, such as who ran it, the text you gave it, and the ID of the server or conversation.
 It receives no other messages and no member lists from there, and it does not save any of it.
 

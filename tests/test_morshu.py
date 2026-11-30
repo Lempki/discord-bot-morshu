@@ -1,19 +1,23 @@
-"""Tests for /generate and /morshu: delivering the file, the caption, and failures."""
+"""Tests for /generate, /morshu, and /sing beat: delivering the file, the caption, and failures."""
 
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 import discord
+import httpx
 import pytest
 
 from bot import BotApp, needs_a_server
 from cogs.morshu import (
+    BeatRefused,
     MorshuCog,
     _caption,
     _megabytes,
     _place,
     _reply_with_caption,
     _reply_with_file,
+    _seconds,
 )
 from config import Config, ServiceConfig
 from localization import LOCALES
@@ -254,3 +258,188 @@ async def test_morshu_does_not_leave_a_channel_where_something_plays() -> None:
 
     interaction.followup.send.assert_awaited_once_with(EN.morshu_busy, ephemeral=False)
     cog._synthesize.assert_not_awaited()  # type: ignore[attr-defined]
+
+
+# The tests below cover /sing beat.
+
+WAV = discord.app_commands.Choice(name="As a WAV file", value="wav")
+VOICE = discord.app_commands.Choice(name="In my voice channel", value="voice")
+
+
+def beat_cog(outcome: bytes | Exception) -> MorshuCog:
+    """The cog with a fake api-morshu whose beat answers the file or raises the error."""
+    cog = morshu_cog(b"")
+    if isinstance(outcome, Exception):
+        cog._render_beat = AsyncMock(side_effect=outcome)  # type: ignore[method-assign]
+    else:
+        cog._render_beat = AsyncMock(return_value=outcome)  # type: ignore[method-assign]
+    return cog
+
+
+def morshu_answering(status: int, **body: object) -> MorshuCog:
+    """The cog with its real _render_beat, talking to a fake api-morshu."""
+    cog = morshu_cog(b"")
+    requests: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if status == 200:
+            return httpx.Response(200, content=b"RIFF")
+        return httpx.Response(status, json=body)
+
+    cog._http = httpx.AsyncClient(
+        base_url="http://morshu:8000", transport=httpx.MockTransport(answer)
+    )
+    cog.requests = requests  # type: ignore[attr-defined]
+    return cog
+
+
+def test_sing_beat_is_offered_in_user_installs() -> None:
+    assert not needs_a_server(morshu_cog(b"").sing)
+
+
+async def test_beat_asks_api_morshu_for_the_pattern() -> None:
+    cog = morshu_answering(200)
+
+    assert await cog._render_beat(["lamp - oil -", "B . K ."], 100, 2, 3) == b"RIFF"
+
+    [request] = cog.requests  # type: ignore[attr-defined]
+    assert request.url.path == "/music/beat"
+    assert json.loads(request.content) == {
+        "tracks": ["lamp - oil -", "B . K ."],
+        "bpm": 100,
+        "steps_per_beat": 2,
+        "loops": 3,
+    }
+
+
+async def test_beat_refusal_carries_api_morshus_reason() -> None:
+    detail = {"reason": "unknown_sound", "message": "...", "token": "shop"}
+    cog = morshu_answering(422, detail=detail)
+
+    with pytest.raises(BeatRefused) as refused:
+        await cog._render_beat(["lamp shop"], 120, 4, 1)
+
+    assert (refused.value.reason, refused.value.token) == ("unknown_sound", "shop")
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (422, {"detail": [{"loc": ["body", "bpm"], "msg": "too low"}]}),
+        (422, {"detail": "plain text"}),
+        (500, {"detail": "Could not synthesize the text."}),
+    ],
+    ids=["validation-list", "string-detail", "server-error"],
+)
+async def test_other_failures_are_http_errors(
+    status: int, body: dict[str, object]
+) -> None:
+    cog = morshu_answering(status, **body)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        await cog._render_beat(["lamp"], 120, 4, 1)
+
+
+async def test_beat_sends_a_wav_with_every_track_quoted() -> None:
+    cog = beat_cog(b"RIFF")
+    interaction = command_interaction()
+
+    await cog.sing_beat.callback(cog, interaction, WAV, "lamp - oil -", "B . K .")  # type: ignore[arg-type]
+
+    kwargs = interaction.edit_original_response.await_args.kwargs
+    assert [file.filename for file in kwargs["attachments"]] == ["morshu-beat.wav"]
+    assert kwargs["content"] == "> lamp - oil -\n> B . K ."
+    cog._render_beat.assert_awaited_once_with(  # type: ignore[attr-defined]
+        ["lamp - oil -", "B . K ."], 120, 4, 1
+    )
+
+
+async def test_beat_passes_the_chosen_tempo_steps_and_loops() -> None:
+    cog = beat_cog(b"RIFF")
+    interaction = command_interaction()
+    eighths = discord.app_commands.Choice(name="Eighth notes", value=2)
+
+    await cog.sing_beat.callback(  # type: ignore[call-arg]
+        cog, interaction, WAV, "lamp", None, None, "B", 90, eighths, 4
+    )
+
+    cog._render_beat.assert_awaited_once_with(["lamp", "B"], 90, 2, 4)  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("token", "shown"),
+    [("shop", "shop"), ("@everyone", "@​everyone"), ("**hi**", r"\*\*hi\*\*")],
+    ids=["plain", "mention", "markdown"],
+)
+async def test_an_unknown_word_is_named_without_pinging(token: str, shown: str) -> None:
+    cog = beat_cog(BeatRefused("unknown_sound", token=token))
+    interaction = command_interaction()
+
+    await cog.sing_beat.callback(cog, interaction, WAV, f"lamp {token}")  # type: ignore[arg-type]
+
+    interaction.edit_original_response.assert_awaited_once_with(
+        content=EN.sing_unknown_sound.format(token=shown)
+    )
+
+
+@pytest.mark.parametrize(
+    ("refusal", "message"),
+    [
+        (BeatRefused("no_sound"), EN.sing_no_sound),
+        (
+            BeatRefused("too_long", seconds=64.5, limit=60.0),
+            EN.sing_too_long.format(seconds="64.5", limit="60"),
+        ),
+        (BeatRefused("something_new"), EN.sing_failed),
+        (httpx.ConnectError("down"), EN.sing_failed),
+    ],
+    ids=["no-sound", "too-long", "unknown-reason", "unreachable"],
+)
+async def test_a_refused_beat_replaces_the_generating_message(
+    refusal: Exception, message: str
+) -> None:
+    cog = beat_cog(refusal)
+    interaction = command_interaction()
+
+    await cog.sing_beat.callback(cog, interaction, WAV, ". . .")  # type: ignore[arg-type]
+
+    interaction.edit_original_response.assert_awaited_once_with(content=message)
+
+
+def test_beat_lengths_use_the_languages_decimal_point() -> None:
+    assert _seconds(64.5, LOCALES["fi"].decimal_point) == "64,5"
+    assert _seconds(60.0, LOCALES["fi"].decimal_point) == "60"
+
+
+async def test_beat_in_voice_needs_the_member_in_a_voice_channel() -> None:
+    cog = beat_cog(b"RIFF")
+    interaction = command_interaction()
+
+    await cog.sing_beat.callback(cog, interaction, VOICE, "lamp")  # type: ignore[arg-type]
+
+    interaction.followup.send.assert_awaited_once_with(EN.not_in_voice, ephemeral=False)
+    cog._render_beat.assert_not_awaited()  # type: ignore[attr-defined]
+
+
+async def test_beat_in_voice_plays_and_shows_the_tracks() -> None:
+    cog = beat_cog(b"RIFF")
+    member = MagicMock(spec=discord.Member)
+    member.voice = MagicMock(channel=MagicMock(spec=discord.VoiceChannel))
+    interaction = command_interaction()
+    interaction.user = member
+    interaction.guild.voice_client = None
+    voice_client = MagicMock(spec=discord.VoiceClient)
+    voice_client.is_playing.return_value = False
+    cog.bot.voice_presence = MagicMock(
+        connect=AsyncMock(return_value=voice_client), play=AsyncMock()
+    )
+
+    await cog.sing_beat.callback(cog, interaction, VOICE, "lamp", "B . K .")  # type: ignore[arg-type]
+
+    cog.bot.voice_presence.connect.assert_awaited_once_with(member.voice.channel)
+    cog.bot.voice_presence.play.assert_awaited_once()
+    interaction.edit_original_response.assert_awaited_once()
+    assert interaction.edit_original_response.await_args.kwargs["content"] == (
+        "> lamp\n> B . K ."
+    )

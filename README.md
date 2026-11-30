@@ -8,17 +8,19 @@ This is a Discord bot that generates speech in Morshu's voice by calling the api
 |---|---|
 | `/generate <format> <text>` | Generates audio or video from the given text and sends it as a file attachment. `format` choices are `WAV audio` and `MP4 video`. `text` holds up to 500 characters. The text shows above the file exactly as typed, so moderators and moderation bots can see what was generated. It never pings anyone. A result over the upload limit of the server or DM is not sent. |
 | `/morshu <text>` | Joins your current voice channel and plays the generated audio. `text` holds up to 500 characters. The text also shows in the chat exactly as typed, without pinging anyone, so moderators can see what was spoken. The bot leaves on its own when it is alone or after 10 minutes of silence. While it plays in another voice channel, it answers that it is busy instead of moving. |
+| `/sing beat <play> <track1> [track2] [track3] [track4] [bpm] [steps] [loops]` | Plays a beat of Morshu's own words and sounds, like a drum machine, in your voice channel or as a WAV file. Each track is a line of steps that plays at the same time as the others: a word of his lines such as `lamp` (`you#2` for its second time), a phoneme in capitals such as `B`, `.` for a rest, `-` to hold the sound before it, and `\|` as a bar line that takes no step. A track holds up to 200 characters. `bpm` is from 40 to 240, `steps` sets quarter, eighth, or sixteenth notes, and `loops` plays the beat up to 16 times, for at most 60 seconds. The tracks show in the chat exactly as typed, without pinging anyone. A word Morshu never says gets a reply that names it. |
 | `/help` | Shows a short guide to Morshu and the commands you can use, with links to the privacy policy and terms, in an embed that only you see. A message that only mentions Morshu gets a short reply with a button that opens the same guide, and the reply deletes itself after a minute. |
 | `/about` | Shows the bot's version, how long it has been online, its response time, and a link to its source code, in a reply that only you see. |
 
 These are the commands of the default cogs, `help` and `morshu`.
 `/morshu` works only in servers that added the bot.
-`/generate` also works in the bot's DMs, and anywhere on Discord for someone who added the bot to their account.
-Each member can run each of them twice within 20 seconds, because speech takes the most CPU of anything the bot does.
+`/generate` and `/sing beat` also work in the bot's DMs, and anywhere on Discord for someone who added the bot to their account, where `/sing beat` sends a WAV file.
+Each member can run each of `/generate`, `/morshu`, and `/sing beat` twice within 20 seconds, because they take the most CPU of anything the bot does.
+`/sing beat` needs an api-morshu with `POST /music/beat`.
 
 Adding `voice` to `COGS_TO_LOAD` adds `/voice join`, `/voice leave`, and `/voice stop`, which stops a speech that plays.
 Adding `admin` and `moderation` enables the template's moderation commands, including AutoMod management under `/admin automod`.
-With `admin` loaded, `/admin channel` can restrict `/generate`, `/morshu`, and the voice and media commands to one bot channel.
+With `admin` loaded, `/admin channel` can restrict `/generate`, `/morshu`, `/sing beat`, and the voice and media commands to one bot channel.
 Adding `events` gives new members the role set with `/admin autorole` and posts a welcome message in the bot channel, and with `/admin goodbye` a goodbye when a member leaves, so load it together with `admin`.
 See the [template README](https://github.com/Lempki/discord-bot-template#moderation-and-automod).
 
@@ -263,7 +265,7 @@ The base configuration variables are documented in the [discord-bot-template](ht
 | Variable | Default | Description |
 |---|---|---|
 | `COGS_TO_LOAD` | `help` | Cogs to load at startup. `.env.template` sets `help,morshu`, which is this bot's default set. Use `help,voice,morshu` to add voice channel commands, or `help,voice,media,info,morshu,admin,moderation,events` for the full feature set. The `media` cog also needs `API_MEDIA_URL` and `API_MEDIA_SECRET`. |
-| `INSTALL_TO` | `servers` | Where people can install the bot: `servers`, `users`, or `servers,users`. A user install offers `/generate`, `/help`, and `/about`. `/morshu` and the commands of the other cogs work only in servers that installed the bot, so `users` alone stops the bot at startup, because the `morshu` cog also holds `/morshu`. See [Installing to user accounts](https://github.com/Lempki/discord-bot-template#installing-to-user-accounts). |
+| `INSTALL_TO` | `servers` | Where people can install the bot: `servers`, `users`, or `servers,users`. A user install offers `/generate`, `/sing beat`, `/help`, and `/about`. `/morshu` and the commands of the other cogs work only in servers that installed the bot, so `users` alone stops the bot at startup, because the `morshu` cog also holds `/morshu`. See [Installing to user accounts](https://github.com/Lempki/discord-bot-template#installing-to-user-accounts). |
 | `LOCALE` | `silent` | The fallback language for users whose Discord language the bot does not speak. Built-in values are `en` and `fi`. `silent` mutes public replies to commands, such as generation progress and public error notices. Private replies, such as `/help`, admin and moderator replies, and private error messages, are still sent because only the person who ran the command sees them. |
 | `API_MORSHU_URL` | Not set | Base URL of the api-morshu service. `.env.template` sets `http://localhost:8002`. Required when the `morshu` cog is loaded, and the bot stops at startup without it. `compose.stack.yml` overrides this inside the stack. |
 | `API_MORSHU_SECRET` | Not set | Bearer token for the api-morshu service. Must match `API_SECRET` in the service configuration, which requires at least 16 characters. |
@@ -281,7 +283,7 @@ discord-bot-morshu/
 ├── localization.py      # This bot's own messages and translations, layered on the core ones.
 ├── cogs/
 │   ├── help.py          # /help, a short guide to the bot's features, and /about.
-│   ├── morshu.py        # Morshu TTS commands (/generate, /morshu).
+│   ├── morshu.py        # Morshu commands (/generate, /morshu, /sing beat).
 │   ├── voice.py         # /voice join, leave, and stop. The bot leaves on its own when alone or idle.
 │   ├── media.py         # /play, /music, and /queue, with a per-server queue and the now-playing panel.
 │   ├── info.py          # /info server, member, and avatar.
@@ -342,7 +344,7 @@ Command descriptions, option descriptions, and choice names are localized native
 Command and option names always stay English, so everyone types the same commands.
 
 The core cogs' messages and command translations live in `utils/strings.py`, in English and Finnish.
-This bot's own messages and the translations of `/generate` and `/morshu` live in `localization.py`, also in English and Finnish.
+This bot's own messages and the translations of `/generate`, `/morshu`, and `/sing beat` live in `localization.py`, also in English and Finnish.
 To add a language, add its Discord locale code, such as `de` or `sv-SE`, to `BOT_TEXT` and `BOT_COMMAND_TEXT` in `localization.py`.
 The core texts exist only in English and Finnish, so a new language also needs every core message in `BOT_TEXT` and every core command text in `BOT_COMMAND_TEXT`.
 
