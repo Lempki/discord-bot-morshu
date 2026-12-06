@@ -60,8 +60,8 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      # Its startup loads a model, which takes longer than the other services.
-      start_period: 120s
+      # Its startup loads a model, which takes a few seconds, so 60 seconds leaves room for a slow machine.
+      start_period: 60s
       start_interval: 5s
     # A video's speech passes through temporary files, and /tmp in memory keeps them off the disk.
     # They vanish with the container, even when it is killed in the middle of a video.
