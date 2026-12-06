@@ -104,7 +104,7 @@ BOT_COMMAND_TEXT: dict[str, dict[str, str]] = {
         "Make music from Morshu's own words and sounds.": "Tee musiikkia Morshun omista sanoista ja äänteistä.",
         "Play a beat of Morshu's words and sounds, one per step.": "Soita biitti Morshun sanoista ja äänteistä askel kerrallaan.",
         "Where the beat plays.": "Missä biitti soi.",
-        "Morshu's words, phonemes in capitals such as B, . to rest, and - to hold.": "Morshun sanoja ja äänteitä isoilla kirjaimilla, kuten B. Piste on tauko, viiva jatkaa ääntä.",
+        "Morshu's words, phonemes in capitals such as B, . to rest, and - to hold.": "Morshun sanoja tai äänteitä isoilla, kuten B. Piste on tauko, viiva jatkaa ääntä.",
         "Another track that plays at the same time.": "Toinen raita, joka soi samaan aikaan.",
         "Beats per minute, from 40 to 240. The default is 120.": "Iskuja minuutissa, 40–240. Oletus on 120.",
         "How long each step lasts. The default is a sixteenth note.": "Kuinka pitkä kukin askel on. Oletus on kuudestoistaosanuotti.",

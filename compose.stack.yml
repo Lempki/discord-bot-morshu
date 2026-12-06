@@ -46,7 +46,8 @@ services:
     image: ghcr.io/lempki/api-morshu:latest
     build: ../api-morshu
     env_file:
-      # Optional settings. The file may be absent.
+      # Optional settings of a Git clone. The file may be absent.
+      # A downloaded release has no such file, so it runs api-morshu with its default settings.
       - path: ../api-morshu/.env
         required: false
     environment:
