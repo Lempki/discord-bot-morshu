@@ -25,6 +25,7 @@ Both services are private repositories, and their Docker images are private pack
 * `cogs/` holds one feature group per module, including `cogs/morshu.py` for this bot's own commands.
 * `utils/` holds shared helpers such as the database module and command checks.
 * `utils/strings.py` holds the core cogs' messages in every language, and `localization.py` adds this bot's own.
+* `docs/` holds the template's shared guides, which `template-check` keeps identical to it. This bot's own commands, settings, and permissions go in the README.
 
 ## Template rules
 
