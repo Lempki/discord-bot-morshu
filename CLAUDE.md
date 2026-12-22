@@ -42,7 +42,7 @@ Both services are private repositories, and their Docker images are private pack
 * Pick the language with `self.bot.strings_for(interaction)`. Pass `private=True` for ephemeral admin and moderator replies, which stay on even when `LOCALE=silent`.
 * A command that starts work, such as a download or a generation, gets a per-member `app_commands.checks.cooldown`.
   The bot answers a member who is too fast with the private `cooldown` text.
-* A command that defers must end with a reply or with `finish(interaction)`, so it never keeps showing "is thinking...".
+* A command that defers must end with `finish(interaction)`, so it never keeps showing "is thinking...".
 * A reply sent without `respond()`, such as a file follow-up, must be followed by `mark_replied(interaction)`.
 * A command's docstring is its Discord description. Keep it under 100 characters, describe every option, and add the Finnish translation of each text to `BOT_COMMAND_TEXT`.
 * Voice goes through `self.bot.voice_presence`, which joins, plays, and leaves idle or empty channels. `cogs/morshu.py` plays generated audio with `bytes_source()`.
